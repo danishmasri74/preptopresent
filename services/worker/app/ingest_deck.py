@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
+from app import rubric_coverage
 from app.context import JobContext
 from app.jobs import job
 from app.slides import DeckError, extract_pdf
@@ -85,6 +86,15 @@ def ingest_deck(payload: dict[str, Any], ctx: JobContext) -> dict[str, Any]:
                     where id = %s""",
                 (len(slides), "no_text" if no_text else None, deck_id),
             )
+            # New slides: re-check rubric coverage against them (F-15).
+            rubric = ctx.conn.execute(
+                """select id from public.rubrics
+                    where project_id = %s and status in ('parsed', 'confirmed')
+                    order by created_at desc limit 1""",
+                (deck["project_id"],),
+            ).fetchone()
+            if rubric is not None:
+                rubric_coverage.queue(ctx.conn, deck["user_id"], rubric["id"])
     except DeckError as exc:
         # Permanent: tell the user, don't retry.
         log.info("deck %s rejected: %s", deck_id, exc.code)

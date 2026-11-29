@@ -3,7 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth/session";
 import { deckPath, newProjectSchema, registerDeckSchema } from "@/lib/projects";
-import { pasteRubricSchema, registerRubricSchema, rubricPath } from "@/lib/rubrics";
+import {
+  pasteRubricSchema,
+  registerRubricSchema,
+  rubricPath,
+  saveRubricSchema,
+} from "@/lib/rubrics";
 
 export type ActionResult<T> = { ok: true; data: T } | { ok: false; message: string };
 
@@ -161,4 +166,52 @@ export async function pasteRubric(input: {
   });
   if (error) return { ok: false, message: GENERIC };
   return queueRubric(supabase, parsed.data.projectId, rubricId);
+}
+
+/**
+ * Rubric review (F-15): saves the edited criteria and confirms the rubric. The database
+ * function replaces the list atomically, re-checks the 100% total and queues a coverage
+ * check for new or reworded criteria.
+ */
+export async function saveRubric(input: {
+  projectId: string;
+  rubricId: string;
+  criteria: { id: string | null; name: string; weight: number; description: string }[];
+}): Promise<ActionResult<null>> {
+  const parsed = saveRubricSchema.safeParse({ rubricId: input.rubricId, criteria: input.criteria });
+  if (!parsed.success) {
+    return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the criteria." };
+  }
+  const { supabase } = await requireUser();
+  const { error } = await supabase.rpc("save_rubric_criteria", {
+    p_rubric_id: parsed.data.rubricId,
+    p_criteria: parsed.data.criteria,
+    p_confirm: true,
+  });
+  if (error) {
+    return {
+      ok: false,
+      message: error.message.includes("add up to 100")
+        ? "Weights must add up to 100%."
+        : "We couldn't save your rubric. Please try again.",
+    };
+  }
+  revalidatePath(`/projects/${input.projectId}`);
+  revalidatePath(`/projects/${input.projectId}/rubric`);
+  return { ok: true, data: null };
+}
+
+/** Runs the slide coverage check again (after a failure). */
+export async function recheckCoverage(input: {
+  projectId: string;
+  rubricId: string;
+}): Promise<ActionResult<null>> {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.rpc("enqueue_job", {
+    p_kind: "check_rubric_coverage",
+    p_payload: { rubric_id: input.rubricId },
+  });
+  if (error) return { ok: false, message: GENERIC };
+  revalidatePath(`/projects/${input.projectId}/rubric`);
+  return { ok: true, data: null };
 }

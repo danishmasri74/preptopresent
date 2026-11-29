@@ -232,8 +232,13 @@ def mock_read_rubric(text: str, has_images: bool) -> AiResult:
             if name[:1].islower() and i >= 2:  # name wrapped onto two lines
                 name = f"{lines[i - 2]} {name}"
             unit = "percent" if m["pct"] else "points"
-            nxt = lines[i + 1] if i + 1 < len(lines) else ""
-            criteria.append(_criterion(name, float(m["w"]), nxt))
+            # The first level's text, which PDF extraction wraps over a few lines.
+            desc: list[str] = []
+            for nxt in lines[i + 1 : i + 5]:
+                desc.append(nxt)
+                if nxt.endswith("."):
+                    break
+            criteria.append(_criterion(name, float(m["w"]), " ".join(desc)))
 
     if not criteria:
         return AiResult(data=_not_rubric(), model=MOCK_MODEL)

@@ -11,7 +11,7 @@ from uuid import UUID
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel
 
-from app import ai
+from app import ai, rubric_coverage
 from app.config import get_settings
 from app.context import JobContext
 from app.jobs import job
@@ -169,6 +169,16 @@ def parse_rubric(payload: dict[str, Any], ctx: JobContext) -> dict[str, Any]:
                 rubric_id,
             ),
         )
+        # Check how the slides cover the new criteria, if the slides are ready (F-15).
+        if (
+            criteria
+            and ctx.conn.execute(
+                """select 1 from public.decks d join public.rubrics r on r.project_id = d.project_id
+                where r.id = %s and d.status = 'ready' limit 1""",
+                (rubric_id,),
+            ).fetchone()
+        ):
+            rubric_coverage.queue(ctx.conn, row["user_id"], rubric_id)
         if result.model != ai.MOCK_MODEL:
             u = result.usage
             ctx.conn.execute(

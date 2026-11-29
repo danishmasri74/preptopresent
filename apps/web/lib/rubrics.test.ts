@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   MAX_RUBRIC_BYTES,
+  coverageView,
+  draftProblems,
+  formatSlides,
+  parseWeight,
+  saveRubricSchema,
   formatWeight,
   pasteRubricSchema,
   rubricFileType,
@@ -59,5 +64,68 @@ describe("weights", () => {
     expect(formatWeight(25)).toBe("25%");
     expect(formatWeight(12.5)).toBe("12.5%");
     expect(formatWeight(33.33)).toBe("33.3%");
+  });
+});
+
+describe("rubric review", () => {
+  const d = (weight: string, name = "Criterion") => ({
+    key: name + weight,
+    id: null,
+    name,
+    weight,
+    description: "",
+  });
+
+  it("parses weights typed with or without a percent sign", () => {
+    expect(parseWeight("20")).toBe(20);
+    expect(parseWeight(" 12.5% ")).toBe(12.5);
+    expect(parseWeight("101")).toBeNull();
+    expect(parseWeight("1.234")).toBeNull();
+    expect(parseWeight("ten")).toBeNull();
+    expect(parseWeight("")).toBeNull();
+  });
+
+  it("names the first problem that stops confirming", () => {
+    expect(draftProblems([d("60"), d("40")])).toEqual([]);
+    expect(draftProblems([d("60"), d("50")])[0]).toMatch(/110%/);
+    expect(draftProblems([d("abc"), d("40")])[0]).toMatch(/numbers from 0 to 100/);
+    expect(draftProblems([d("100", "  ")])[0]).toMatch(/needs a name/);
+    expect(draftProblems([])[0]).toMatch(/at least one/);
+  });
+
+  it("checks the total on the server-side schema too", () => {
+    const rubricId = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+    const c = (weight: number) => ({ id: null, name: "A", weight, description: "" });
+    expect(
+      saveRubricSchema.safeParse({ rubricId, criteria: [c(33.33), c(33.33), c(33.34)] }).success,
+    ).toBe(true);
+    expect(saveRubricSchema.safeParse({ rubricId, criteria: [c(50), c(40)] }).success).toBe(false);
+    expect(saveRubricSchema.safeParse({ rubricId, criteria: [c(100.5)] }).success).toBe(false);
+  });
+
+  it("describes slide ranges", () => {
+    expect(formatSlides([3, 2])).toBe("slides 2–3");
+    expect(formatSlides([2, 5, 6])).toBe("slides 2, 5–6");
+    expect(formatSlides([4])).toBe("slide 4");
+    expect(formatSlides([])).toBe("");
+  });
+
+  it("turns coverage into a message with a tone", () => {
+    expect(
+      coverageView({ coverage: "covered", coverage_slides: [2, 3], coverage_note: null }),
+    ).toEqual({
+      tone: "good",
+      text: "Well covered · slides 2–3",
+    });
+    expect(
+      coverageView({ coverage: "partial", coverage_slides: [8], coverage_note: "No evaluation." }),
+    ).toEqual({ tone: "attention", text: "Partly covered · slide 8. No evaluation." });
+    expect(
+      coverageView({ coverage: "missing", coverage_slides: [], coverage_note: null })?.text,
+    ).toBe("Not covered by any slide");
+    expect(
+      coverageView({ coverage: "not_in_slides", coverage_slides: [], coverage_note: null })?.tone,
+    ).toBe("neutral");
+    expect(coverageView({ coverage: null, coverage_slides: [], coverage_note: null })).toBeNull();
   });
 });

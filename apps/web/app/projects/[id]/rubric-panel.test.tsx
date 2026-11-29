@@ -135,3 +135,17 @@ describe("RubricPanel", () => {
     expect(screen.getByRole("button", { name: "Read rubric" })).toBeDisabled();
   });
 });
+
+describe("RubricPanel review link", () => {
+  it("asks to review a freshly read rubric and offers editing once confirmed", () => {
+    const { unmount } = render(<RubricPanel {...ids} rubric={rubric()} criteria={criteria} />);
+    expect(screen.getByRole("link", { name: "Review rubric" })).toHaveAttribute(
+      "href",
+      `/projects/${ids.projectId}/rubric`,
+    );
+    unmount();
+    render(<RubricPanel {...ids} rubric={rubric({ status: "confirmed" })} criteria={criteria} />);
+    expect(screen.getByRole("link", { name: "Edit rubric" })).toBeInTheDocument();
+    expect(screen.getByText(/· confirmed/)).toBeInTheDocument();
+  });
+});

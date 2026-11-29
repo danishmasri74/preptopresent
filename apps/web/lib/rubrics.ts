@@ -113,3 +113,134 @@ export const RUBRIC_ERROR_MESSAGES: Record<string, string> = {
   refused: "We couldn't read this rubric automatically. Try pasting the criteria as text.",
   internal: "Something went wrong on our side while reading your rubric. Please try again.",
 };
+
+// ---------------------------------------------------------------------------
+// Rubric review (F-15)
+// ---------------------------------------------------------------------------
+
+export const MAX_CRITERIA = 20;
+
+export type Coverage = "covered" | "partial" | "missing" | "not_in_slides";
+export type CoverageStatus = "pending" | "running" | "done" | "failed" | null;
+
+export type ReviewCriterion = RubricCriterion & {
+  coverage: Coverage | null;
+  coverage_slides: number[];
+  coverage_note: string | null;
+};
+
+/** One editable row. `id` is null for criteria the user added; `key` is a stable React key. */
+export type CriterionDraft = {
+  key: string;
+  id: string | null;
+  name: string;
+  weight: string;
+  description: string;
+};
+
+export function toDraft(c: RubricCriterion): CriterionDraft {
+  return {
+    key: c.id,
+    id: c.id,
+    name: c.name,
+    weight: String(Number(c.weight)),
+    description: c.description,
+  };
+}
+
+/** "20", "20%", " 12.5 " → number; anything else → null. */
+export function parseWeight(input: string): number | null {
+  const m = input.trim().replace(/%$/, "").trim();
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(m)) return null;
+  const n = Number(m);
+  return n <= 100 ? n : null;
+}
+
+export function draftTotal(drafts: CriterionDraft[]): number {
+  return weightTotal(drafts.map((d) => ({ weight: parseWeight(d.weight) ?? 0 })));
+}
+
+const criterionInput = z.object({
+  id: z.uuid().nullable(),
+  name: z
+    .string()
+    .trim()
+    .min(1, "Every criterion needs a name.")
+    .max(120, "Keep names under 120 characters."),
+  weight: z.number().min(0).max(100).multipleOf(0.01),
+  description: z.string().trim().max(2000),
+});
+
+export const saveRubricSchema = z
+  .object({
+    rubricId: z.uuid(),
+    criteria: z
+      .array(criterionInput)
+      .min(1, "Keep at least one criterion.")
+      .max(MAX_CRITERIA, `A rubric can have at most ${MAX_CRITERIA} criteria.`),
+  })
+  .refine((v) => weightTotal(v.criteria) === 100, {
+    message: "Weights must add up to 100%.",
+    path: ["criteria"],
+  });
+
+/** Problems that stop the user confirming, in the order they should fix them. */
+export function draftProblems(drafts: CriterionDraft[]): string[] {
+  const problems: string[] = [];
+  if (drafts.length === 0) problems.push("Keep at least one criterion.");
+  if (drafts.some((d) => !d.name.trim())) problems.push("Every criterion needs a name.");
+  if (drafts.some((d) => parseWeight(d.weight) === null)) {
+    problems.push("Weights must be numbers from 0 to 100.");
+  } else if (drafts.length && draftTotal(drafts) !== 100) {
+    problems.push(
+      `Weights must add up to 100%. They add up to ${formatWeight(draftTotal(drafts))} now.`,
+    );
+  }
+  return problems;
+}
+
+/** [2,3] → "slides 2–3", [2,5,6] → "slides 2, 5–6", [4] → "slide 4". */
+export function formatSlides(slides: number[]): string {
+  const sorted = [...new Set(slides)].sort((a, b) => a - b);
+  if (sorted.length === 0) return "";
+  const parts: string[] = [];
+  let start = sorted[0];
+  let prev = sorted[0];
+  for (const n of [...sorted.slice(1), Number.NaN]) {
+    if (n === prev + 1) {
+      prev = n;
+      continue;
+    }
+    parts.push(start === prev ? `${start}` : `${start}–${prev}`);
+    start = prev = n;
+  }
+  return `${sorted.length === 1 ? "slide" : "slides"} ${parts.join(", ")}`;
+}
+
+export type CoverageView = { tone: "good" | "attention" | "neutral"; text: string };
+
+export function coverageView(
+  c: Pick<ReviewCriterion, "coverage" | "coverage_slides" | "coverage_note">,
+): CoverageView | null {
+  const slides = formatSlides(c.coverage_slides);
+  switch (c.coverage) {
+    case "covered":
+      return { tone: "good", text: slides ? `Well covered · ${slides}` : "Well covered" };
+    case "partial":
+      return {
+        tone: "attention",
+        text: `Partly covered${slides ? ` · ${slides}` : ""}${c.coverage_note ? `. ${c.coverage_note}` : ""}`,
+      };
+    case "missing":
+      return {
+        tone: "attention",
+        text: c.coverage_note
+          ? `Not covered by any slide. ${c.coverage_note}`
+          : "Not covered by any slide",
+      };
+    case "not_in_slides":
+      return { tone: "neutral", text: "Measured in rehearsals, not in slides" };
+    default:
+      return null;
+  }
+}

@@ -145,6 +145,45 @@ try {
     console.log(`  ${criteria.length} criteria, read by ${done.model} (${done.prompt_version})`);
   }
 
+  step("saving reviewed criteria (F-15): 100% rule, confirm, ownership");
+  const { data: current } = await owner.client
+    .from("rubric_criteria")
+    .select("id, name, weight, description")
+    .eq("rubric_id", fileId)
+    .order("position");
+  const edited = current.map((c, i) => ({
+    id: c.id,
+    name: i === 0 ? `${c.name} (edited)` : c.name,
+    weight: Number(c.weight),
+    description: c.description,
+  }));
+  const bad = await owner.client.rpc("save_rubric_criteria", {
+    p_rubric_id: fileId,
+    p_criteria: [...edited.slice(0, -1), { ...edited.at(-1), weight: 30 }],
+    p_confirm: true,
+  });
+  if (!bad.error) throw new Error("save_rubric_criteria accepted weights that add up to 120");
+  const stolen = await other.client.rpc("save_rubric_criteria", {
+    p_rubric_id: fileId,
+    p_criteria: edited,
+    p_confirm: true,
+  });
+  if (!stolen.error) throw new Error("save_rubric_criteria let another user edit the rubric");
+  const good = await owner.client.rpc("save_rubric_criteria", {
+    p_rubric_id: fileId,
+    p_criteria: edited,
+    p_confirm: true,
+  });
+  if (good.error || good.data !== "confirmed") throw good.error ?? new Error(String(good.data));
+  const after = await owner.client
+    .from("rubric_criteria")
+    .select("id, name")
+    .eq("rubric_id", fileId)
+    .order("position");
+  if (after.data[0].id !== current[0].id || !after.data[0].name.endsWith("(edited)")) {
+    throw new Error("edited criterion lost its id or its new name");
+  }
+
   step("checking the other user sees none of it (RLS)");
   const peek = await other.client.from("rubric_criteria").select("id").limit(1);
   const peekRubric = await other.client.from("rubrics").select("id").eq("id", fileId);

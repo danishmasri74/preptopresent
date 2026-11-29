@@ -1,12 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { pasteRubric } from "@/app/projects/actions";
 import { DeckDropzone } from "@/components/deck-dropzone";
 import { ChoicePill, FormError } from "@/components/form";
 import { uploadRubric } from "@/components/rubric-upload";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   MAX_PASTE_CHARS,
   RUBRIC_ACCEPT,
@@ -47,7 +48,12 @@ export function RubricPanel({ userId, projectId, rubric, criteria }: Props) {
 
   if (rubric && rubric.status !== "failed" && !replacing) {
     return (
-      <RubricCriteria rubric={rubric} criteria={criteria} onReplace={() => setReplacing(true)} />
+      <RubricCriteria
+        projectId={projectId}
+        rubric={rubric}
+        criteria={criteria}
+        onReplace={() => setReplacing(true)}
+      />
     );
   }
 
@@ -102,16 +108,19 @@ function ReadingRubric({ startedAt }: { startedAt: string }) {
 }
 
 function RubricCriteria({
+  projectId,
   rubric,
   criteria,
   onReplace,
 }: {
+  projectId: string;
   rubric: RubricSummary;
   criteria: RubricCriterion[];
   onReplace: () => void;
 }) {
   const total = weightTotal(criteria);
   const source = rubric.source_kind === "paste" ? "pasted text" : rubric.original_filename;
+  const confirmed = rubric.status === "confirmed";
 
   return (
     <section
@@ -125,12 +134,26 @@ function RubricCriteria({
           </h2>
           <p className="text-sm text-muted-foreground">
             {criteria.length} criteria from {source}
+            {confirmed ? " · confirmed" : ""}
           </p>
         </div>
-        <Button variant="outline" onClick={onReplace}>
-          Replace rubric
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="ghost" onClick={onReplace}>
+            Replace rubric
+          </Button>
+          <Link
+            href={`/projects/${projectId}/rubric`}
+            className={buttonVariants({ variant: confirmed ? "outline" : "default" })}
+          >
+            {confirmed ? "Edit rubric" : "Review rubric"}
+          </Link>
+        </div>
       </div>
+      {!confirmed ? (
+        <p className="text-sm text-muted-foreground">
+          Check we read it right and see how well your slides cover each criterion.
+        </p>
+      ) : null}
 
       {rubric.model === "mock" ? (
         <p className="rounded-xl bg-muted px-4 py-3 text-sm text-muted-foreground">
