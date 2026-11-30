@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReviewCriterion } from "@/lib/rubrics";
@@ -179,6 +179,60 @@ describe("RubricReview", () => {
       `/projects/${projectId}/prep?fix=c3`,
     );
     expect(screen.getAllByRole("link")).toHaveLength(2); // none for well-covered criteria
+  });
+
+  it("sends criteria waiting on placeholders to the slide to fill in", () => {
+    renderReview({
+      hasScript: true,
+      criteria: [
+        criteria[0],
+        {
+          ...criteria[1],
+          coverage: "needs_details",
+          coverage_slides: [3, 8],
+          coverage_note: "Fill in the targets on slide 3.",
+        },
+      ],
+    });
+    expect(
+      screen.getByText(
+        "Covered once you fill in the details · slides 3, 8. Fill in the targets on slide 3.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Fill in details" })).toHaveAttribute(
+      "href",
+      `/projects/${projectId}/prep?slide=3`,
+    );
+  });
+
+  it("re-checks once on open when the script changed, and says it reads the script", async () => {
+    recheckCoverage.mockResolvedValue({ ok: true, data: null });
+    const { rerender } = renderReview({ hasScript: true, recheckOnOpen: true });
+    await waitFor(() => expect(recheckCoverage).toHaveBeenCalledWith({ projectId, rubricId }));
+    rerender(
+      <RubricReview
+        projectId={projectId}
+        rubricId={rubricId}
+        source="fyp-rubric.pdf"
+        criteria={criteria}
+        coverageStatus="pending"
+        hasSlides
+        confirmed={false}
+        testMode={false}
+        hasScript
+        recheckOnOpen
+      />,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(/checking your slides and script/i);
+    expect(recheckCoverage).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't re-check on open when nothing changed or while offline", () => {
+    const { unmount } = renderReview({ hasScript: true });
+    unmount();
+    setOnline(false);
+    renderReview({ hasScript: true, recheckOnOpen: true });
+    expect(recheckCoverage).not.toHaveBeenCalled();
   });
 
   it("hides fix links until there is a script", () => {

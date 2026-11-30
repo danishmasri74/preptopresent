@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { recheckCoverage, saveRubric } from "@/app/projects/actions";
 import { FormError } from "@/components/form";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,8 @@ type Props = {
   testMode: boolean;
   /** A finished script exists, so weak criteria can link to the prep workspace (F-17). */
   hasScript: boolean;
+  /** The script changed since coverage was last checked: check again when the page opens. */
+  recheckOnOpen?: boolean;
 };
 
 /** Rubric review (F-15): fix the criteria we read, check slide coverage, confirm. */
@@ -88,6 +90,15 @@ export function RubricReview(props: Props) {
     else router.refresh();
   }
 
+  // Coverage reads the script too, so typing in the prep workspace can make it stale.
+  const autoChecked = useRef(false);
+  useEffect(() => {
+    if (!props.recheckOnOpen || autoChecked.current || checking || !online) return;
+    autoChecked.current = true;
+    void onRecheck();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once when the page opens
+  }, [props.recheckOnOpen, checking, online]);
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
@@ -113,6 +124,7 @@ export function RubricReview(props: Props) {
       <CoverageBanner
         status={coverageStatus}
         hasSlides={hasSlides}
+        hasScript={props.hasScript}
         onRecheck={onRecheck}
         disabled={!online}
       />
@@ -191,15 +203,20 @@ export function RubricReview(props: Props) {
                 hasSlides={hasSlides}
                 fix={
                   props.hasScript && original && !reworded && view?.tone === "attention"
-                    ? original.coverage === "missing" || original.coverage_slides.length === 0
+                    ? original.coverage === "needs_details" && original.coverage_slides.length
                       ? {
-                          label: "Suggest content",
-                          href: `/projects/${projectId}/prep?fix=${original.id}`,
+                          label: "Fill in details",
+                          href: `/projects/${projectId}/prep?slide=${original.coverage_slides[0]}`,
                         }
-                      : {
-                          label: "Fix in script",
-                          href: `/projects/${projectId}/prep?slide=${original.coverage_slides[0]}&fix=${original.id}`,
-                        }
+                      : original.coverage === "missing" || original.coverage_slides.length === 0
+                        ? {
+                            label: "Suggest content",
+                            href: `/projects/${projectId}/prep?fix=${original.id}`,
+                          }
+                        : {
+                            label: "Fix in script",
+                            href: `/projects/${projectId}/prep?slide=${original.coverage_slides[0]}&fix=${original.id}`,
+                          }
                     : null
                 }
               />
@@ -255,11 +272,13 @@ export function RubricReview(props: Props) {
 function CoverageBanner({
   status,
   hasSlides,
+  hasScript,
   onRecheck,
   disabled,
 }: {
   status: CoverageStatus;
   hasSlides: boolean;
+  hasScript: boolean;
   onRecheck: () => void;
   disabled: boolean;
 }) {
@@ -277,14 +296,16 @@ function CoverageBanner({
           aria-hidden="true"
           className="size-4 animate-spin rounded-full border-2 border-accent border-t-primary motion-reduce:animate-none"
         />
-        Checking your slides against each criterion…
+        Checking your {hasScript ? "slides and script" : "slides"} against each criterion…
       </p>
     );
   }
   if (status === "failed") {
     return (
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-attention-soft px-4 py-3 text-sm text-attention-foreground">
-        <span>We couldn&apos;t check your slides this time.</span>
+        <span>
+          We couldn&apos;t check your {hasScript ? "slides and script" : "slides"} this time.
+        </span>
         <Button variant="outline" onClick={onRecheck} disabled={disabled}>
           Check again
         </Button>

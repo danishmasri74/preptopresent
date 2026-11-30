@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://preptopresent.app/schemas/ai/rubric-coverage.output.schema.json",
   "title": "RubricCoverageOutput",
-  "description": "How well a slide deck covers each rubric criterion (spec F-15). Used as the structured-output format of the check_rubric_coverage job.",
+  "description": "How well a slide deck, and its script once drafted, covers each rubric criterion (spec F-15). Used as the structured-output format of the check_rubric_coverage job.",
   "type": "object",
   "properties": {
     "criteria": {
@@ -16,8 +16,8 @@
           },
           "coverage": {
             "type": "string",
-            "enum": ["covered", "partial", "missing", "not_in_slides"],
-            "description": "not_in_slides: the criterion is about the talk itself (delivery, timing, answering questions), not slide content."
+            "enum": ["covered", "needs_details", "partial", "missing", "not_in_slides"],
+            "description": "needs_details: addressed, but some facts are still [placeholders] in the script. not_in_slides: the criterion is about the talk itself (delivery, timing, answering questions), not its content."
           },
           "slides": {
             "type": "array",
@@ -26,7 +26,7 @@
           },
           "note": {
             "type": "string",
-            "description": "For partial or missing: what is absent, in at most 20 words. Otherwise an empty string."
+            "description": "For needs_details: the details to fill in. For partial or missing: what is absent. At most 25 words; otherwise an empty string."
           }
         },
         "required": ["number", "coverage", "slides", "note"],

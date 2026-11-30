@@ -12,7 +12,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from app import ai
+from app import ai, rubric_coverage
 from app.config import get_settings
 from app.context import JobContext
 from app.jobs import job
@@ -197,7 +197,8 @@ def generate_script(payload: dict[str, Any], ctx: JobContext) -> dict[str, Any]:
     ]
     criteria = (
         ctx.conn.execute(
-            """select id, name, weight, description from public.rubric_criteria
+            """select id, name, weight, description, coverage, coverage_slides, coverage_note
+                 from public.rubric_criteria
                 where rubric_id = %s order by position""",
             (script["rubric_id"],),
         ).fetchall()
@@ -221,6 +222,7 @@ def generate_script(payload: dict[str, Any], ctx: JobContext) -> dict[str, Any]:
                     time_limit_s=script["time_limit_s"],
                     slide_count=len(slides),
                     qa_after=script["qa_enabled"],
+                    coverage=criteria,
                 ),
                 effort="high",
                 max_tokens=64000,
@@ -292,4 +294,6 @@ def generate_script(payload: dict[str, Any], ctx: JobContext) -> dict[str, Any]:
                     u.cost_usd(),
                 ),
             )
+        # The rubric review now judges slides and script together: check it again.
+        rubric_coverage.queue_if_ready(ctx.conn, script["rubric_id"])
     return {"status": "ready", "segments": len(segments)}

@@ -6,7 +6,7 @@ The deck (slides, notes, rubric) is sent as a cached context block so later scri
 
 from xml.sax.saxutils import escape
 
-PROMPT_VERSION = "generate_script@1"
+PROMPT_VERSION = "generate_script@3"
 
 WORDS_PER_MINUTE = 140
 
@@ -30,14 +30,31 @@ the next slide where it helps the talk flow. Open the first slide with a greetin
 the talk covers, and close the last slide with a clear ending.
 - When speaker notes exist, they are the student's own plan: keep their points and order.
 - Use only facts from the slides and notes. Never invent numbers, results, names or sources. \
-Where the student should add a specific detail the slides don't give, write a short \
-placeholder in square brackets, such as [your sample size].
+Where the student should add a specific detail the slides don't give, write a placeholder in \
+square brackets that says exactly what to add, such as [your sample size] or [one statistic \
+on how common presentation anxiety is among students, with its source]. Never write a vague \
+placeholder such as [add evidence]. Add a placeholder only when a rubric criterion or the \
+coverage review needs that detail, or when a sentence can't be said without it (such as the \
+student's name). Don't add placeholders for optional extras such as tool names or background \
+the rubric doesn't ask for: every placeholder is work the student must do.
 - Fit the time limit: the whole script, spoken at about 140 words per minute, should take a \
 little under the limit. Give more time to slides with more content or higher rubric weight.
+- Meet the rubric in full, not just its topics: for each weighted criterion that the content \
+of a talk can show, every point in its description must be met somewhere in the script. For \
+example, if results must be evaluated against the objectives, go through each objective and \
+say whether and how far it was met and what shows it; if a method must be justified, say why \
+it was chosen over the alternatives; if objectives must be measurable, state each target.
+- The task may include a <coverage_review>: an earlier check of how well the slides alone \
+meet each criterion, with notes on what is missing. Treat its notes as a to-do list. The \
+segments for the slides it names must close every gap it lists, and a criterion the slides \
+miss entirely must be addressed on the most relevant slide. Use placeholders for any fact a \
+gap needs that the slides and notes don't give.
 - keywords: 2 to 4 short cue words from the segment for a teleprompter.
 - est_seconds: your estimate of the time to say the segment aloud.
-- criteria: numbers of the rubric criteria the segment addresses. Make sure each weighted \
-criterion that slides can cover is addressed somewhere in the script.
+- criteria: numbers of the rubric criteria this segment gives real evidence for. A greeting, \
+an outline or a transition addresses no criterion. Criteria about how the student speaks or \
+handles questions (delivery, Q&A) are judged on the performance, not the script: list them \
+only where the segment's content directly serves them, such as inviting questions at the end.
 Return every slide exactly once."""
 
 STYLE = {"key_points": "key points", "full": "full script"}
@@ -85,6 +102,7 @@ def task_text(
     time_limit_s: int,
     slide_count: int,
     qa_after: bool,
+    coverage: list[dict] | None = None,
 ) -> str:
     minutes = time_limit_s / 60
     words = int(minutes * WORDS_PER_MINUTE)
@@ -98,7 +116,37 @@ def task_text(
     ]
     if qa_after:
         lines.append("Questions follow the talk, so end by inviting them.")
+    review = coverage_review(coverage or [])
+    if review:
+        lines += ["", review]
     return "\n".join(lines)
+
+
+VERDICT = {
+    "covered": "covered",
+    "partial": "partly covered",
+    "missing": "missing",
+    "not_in_slides": "judged on the talk, not the slides",
+}
+
+
+def coverage_review(criteria: list[dict]) -> str:
+    """The rubric review's findings (F-15) as a to-do list for the draft. Empty if none.
+
+    It goes in the task, not the cached deck block, so edits keep hitting the cache when
+    coverage changes.
+    """
+    rows = []
+    for i, c in enumerate(criteria, start=1):
+        verdict = VERDICT.get(c.get("coverage") or "")
+        if verdict is None:
+            continue
+        slides = ", ".join(str(n) for n in c.get("coverage_slides") or [])
+        attrs = f'number="{i}" verdict="{verdict}"' + (f' slides="{slides}"' if slides else "")
+        rows.append(f"<criterion {attrs}>{escape(c.get('coverage_note') or '')}</criterion>")
+    if not rows:
+        return ""
+    return "<coverage_review>\n" + "\n".join(rows) + "\n</coverage_review>"
 
 
 # ---------------------------------------------------------------------------
@@ -106,7 +154,7 @@ def task_text(
 # reused; only the task below changes.
 # ---------------------------------------------------------------------------
 
-EDIT_PROMPT_VERSION = "edit_script_segment@1"
+EDIT_PROMPT_VERSION = "edit_script_segment@3"
 
 INSTRUCTIONS = {
     "regenerate": "Write a fresh version of this slide's segment, taking a different angle "
@@ -147,5 +195,10 @@ def edit_task_text(
     if criterion is not None:
         desc = f": {escape(criterion['description'])}" if criterion["description"] else ""
         lines.append(f"<criterion>{escape(criterion['name'])}{desc}</criterion>")
+        if criterion.get("coverage_note"):
+            lines.append(
+                "What the rubric check found missing on the slides: "
+                f"<coverage_note>{escape(criterion['coverage_note'])}</coverage_note>"
+            )
     lines.append("Return the new segment with its keywords, estimate and criteria numbers.")
     return "\n".join(lines)

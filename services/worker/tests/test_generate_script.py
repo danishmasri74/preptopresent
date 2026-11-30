@@ -132,6 +132,40 @@ def test_task_text_states_style_tone_and_time() -> None:
     assert "lecturers or examiners" in text and "questions" in text.lower()
 
 
+def test_task_text_turns_the_rubric_review_into_a_to_do_list() -> None:
+    reviewed = [
+        {
+            **CRITERIA[0],
+            "coverage": "partial",
+            "coverage_slides": [2],
+            "coverage_note": "Doesn't say why <agile>.",
+        },
+        {**CRITERIA[1], "coverage": "covered", "coverage_slides": [3], "coverage_note": None},
+        {"name": "Delivery", "coverage": "not_in_slides", "coverage_slides": []},
+        {"name": "Unchecked", "coverage": None},
+    ]
+    text = prompt.task_text(
+        style="full",
+        tone="formal",
+        audience=None,
+        time_limit_s=300,
+        slide_count=3,
+        qa_after=False,
+        coverage=reviewed,
+    )
+    assert (
+        '<criterion number="1" verdict="partly covered" slides="2">'
+        "Doesn't say why &lt;agile&gt;.</criterion>" in text
+    )
+    assert '<criterion number="3" verdict="judged on the talk, not the slides">' in text
+    assert "Unchecked" not in text and 'number="4"' not in text
+    plain = dict(
+        style="full", tone="formal", audience=None, time_limit_s=300, slide_count=3, qa_after=False
+    )
+    assert "<coverage_review>" not in prompt.task_text(**plain)
+    assert "<coverage_review>" not in prompt.task_text(**plain, coverage=[CRITERIA[0]])
+
+
 def test_mock_script_gives_every_slide_a_segment() -> None:
     slides = [
         {"index": s["index"], "title": s["title"], "text": s["body_text"], "notes": ""}
@@ -177,7 +211,7 @@ class FakeConn:
             one = self.script
         elif q.startswith("select id, index, title, body_text, notes from public.slides"):
             many = SLIDES
-        elif q.startswith("select id, name, weight, description from public.rubric_criteria"):
+        elif q.startswith("select id, name, weight, description"):
             many = CRITERIA
         return SimpleNamespace(fetchone=lambda: one, fetchall=lambda: many)
 
@@ -215,8 +249,17 @@ def test_job_in_mock_mode_writes_segments_and_budgets() -> None:
     assert sum(row[7] for row in conn.inserted) <= 300 + 15  # budgets fill the 5-minute limit
     assert conn.inserted[1][8] == [CRITERIA[0]["id"]]  # criterion numbers mapped to ids
     ((_, params),) = conn.sql("update public.scripts set status = 'ready'")
-    assert params[0] == "mock" and params[1] == "generate_script@1"
+    assert params[0] == "mock" and params[1] == prompt.PROMPT_VERSION
     assert conn.sql("insert into public.usage_events") == []
+
+
+def test_a_finished_draft_queues_a_rubric_recheck() -> None:
+    conn = FakeConn()
+    _run(conn, MOCK)
+    recheck = [
+        p for q, p in conn.calls if q.startswith("update public.rubrics set coverage_status")
+    ]
+    assert recheck == [(conn.script["rubric_id"],)]
 
 
 def test_ready_scripts_are_not_regenerated() -> None:

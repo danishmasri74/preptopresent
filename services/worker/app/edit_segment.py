@@ -12,7 +12,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from app import ai
+from app import ai, rubric_coverage
 from app.config import get_settings
 from app.context import JobContext
 from app.generate_script import (
@@ -153,7 +153,7 @@ def edit_script_segment(payload: dict[str, Any], ctx: JobContext) -> dict[str, A
     criterion = None
     if p.instruction == "cover_criterion":
         criterion = ctx.conn.execute(
-            """select id, name, description from public.rubric_criteria
+            """select id, name, description, coverage_note from public.rubric_criteria
                 where id = %s and user_id = %s""",
             (p.criterion_id, seg["user_id"]),
         ).fetchone()
@@ -251,4 +251,6 @@ def edit_script_segment(payload: dict[str, Any], ctx: JobContext) -> dict[str, A
                     u.cost_usd(),
                 ),
             )
+        # The rubric review reads the script too, so check it again with the new wording.
+        rubric_coverage.queue_if_ready(ctx.conn, seg["rubric_id"])
     return {"status": "done", "instruction": p.instruction}

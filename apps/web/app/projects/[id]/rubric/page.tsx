@@ -20,7 +20,9 @@ export default async function RubricReviewPage({ params }: PageProps<"/projects/
 
   const { data: rubric } = await supabase
     .from("rubrics")
-    .select("id, status, source_kind, original_filename, model, coverage_status")
+    .select(
+      "id, status, source_kind, original_filename, model, coverage_status, coverage_script_id, coverage_checked_at",
+    )
     .eq("project_id", id)
     .order("created_at", { ascending: false })
     .limit(1)
@@ -45,12 +47,38 @@ export default async function RubricReviewPage({ params }: PageProps<"/projects/
       .maybeSingle(),
     supabase
       .from("scripts")
-      .select("status")
+      .select("id, status")
       .eq("project_id", id)
       .order("version", { ascending: false })
       .limit(1)
       .maybeSingle(),
   ]);
+
+  // Coverage reads the latest script. If the script changed since the last check (a new draft,
+  // or the student's own edits in the prep workspace), check again when this page opens.
+  let recheckOnOpen = false;
+  if (
+    deck &&
+    script?.status === "ready" &&
+    rubric.coverage_status !== "pending" &&
+    rubric.coverage_status !== "running" &&
+    rubric.coverage_status !== "failed"
+  ) {
+    if (rubric.coverage_script_id !== script.id || !rubric.coverage_checked_at) {
+      recheckOnOpen = true;
+    } else {
+      const { data: latest } = await supabase
+        .from("script_segments")
+        .select("updated_at")
+        .eq("script_id", script.id)
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      recheckOnOpen = Boolean(
+        latest && Date.parse(latest.updated_at) > Date.parse(rubric.coverage_checked_at),
+      );
+    }
+  }
 
   return (
     <div className="flex min-h-full flex-1 flex-col">
@@ -87,6 +115,7 @@ export default async function RubricReviewPage({ params }: PageProps<"/projects/
               confirmed={rubric.status === "confirmed"}
               testMode={rubric.model === "mock"}
               hasScript={script?.status === "ready"}
+              recheckOnOpen={recheckOnOpen}
             />
           )}
         </div>

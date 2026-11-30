@@ -45,6 +45,17 @@ def test_edit_task_text_has_current_script_and_instruction() -> None:
     assert '<segment slide="2">&lt;b&gt;x</segment>' in text
     assert "only the segment for slide 2" in text and "about 45 seconds" in text
     assert "<criterion>Limitations: Discusses limits.</criterion>" in text
+    assert "<coverage_note>" not in text
+    noted = prompt.edit_task_text(
+        style="full",
+        tone="formal",
+        slide_index=2,
+        budget_seconds=45,
+        instruction="cover_criterion",
+        current_script=[],
+        criterion={**EXTRA_CRITERION, "coverage_note": "No <limits> named."},
+    )
+    assert "<coverage_note>No &lt;limits&gt; named.</coverage_note>" in noted
 
 
 class FakeConn:
@@ -82,7 +93,7 @@ class FakeConn:
             ]
         elif q.startswith("select id, name, weight, description from public.rubric_criteria"):
             many = CRITERIA
-        elif q.startswith("select id, name, description from public.rubric_criteria"):
+        elif q.startswith("select id, name, description"):
             one = EXTRA_CRITERION if self.criterion else None
         elif q.startswith("select slide_index, text from public.script_segments"):
             many = [
@@ -193,7 +204,7 @@ def test_live_edit_reuses_the_cached_deck_and_logs_usage() -> None:
     text, keywords, est, criteria_ids, _ = conn.saved()
     assert est == 25 and criteria_ids == [CRITERIA[0]["id"], CRITERIA[1]["id"]]  # 5 dropped
     usage = [p for q, p in conn.calls if q.startswith("insert into public.usage_events")]
-    assert usage and usage[0][3] == "edit_script_segment@1"
+    assert usage and usage[0][3] == prompt.EDIT_PROMPT_VERSION
     assert usage[0][-1] == pytest.approx((200 * 4 + 150 * 20 + 3000 * 0.2) / 1_000_000)
 
 

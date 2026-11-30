@@ -121,6 +121,16 @@ describe("rubric review", () => {
       coverageView({ coverage: "partial", coverage_slides: [8], coverage_note: "No evaluation." }),
     ).toEqual({ tone: "attention", text: "Partly covered · slide 8. No evaluation." });
     expect(
+      coverageView({
+        coverage: "needs_details",
+        coverage_slides: [2, 3],
+        coverage_note: "Fill in the survey statistic on slide 2.",
+      }),
+    ).toEqual({
+      tone: "attention",
+      text: "Covered once you fill in the details · slides 2–3. Fill in the survey statistic on slide 2.",
+    });
+    expect(
       coverageView({ coverage: "missing", coverage_slides: [], coverage_note: null })?.text,
     ).toBe("Not covered by any slide");
     expect(

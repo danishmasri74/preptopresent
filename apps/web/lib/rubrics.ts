@@ -120,7 +120,7 @@ export const RUBRIC_ERROR_MESSAGES: Record<string, string> = {
 
 export const MAX_CRITERIA = 20;
 
-export type Coverage = "covered" | "partial" | "missing" | "not_in_slides";
+export type Coverage = "covered" | "needs_details" | "partial" | "missing" | "not_in_slides";
 export type CoverageStatus = "pending" | "running" | "done" | "failed" | null;
 
 export type ReviewCriterion = RubricCriterion & {
@@ -226,6 +226,11 @@ export function coverageView(
   switch (c.coverage) {
     case "covered":
       return { tone: "good", text: slides ? `Well covered · ${slides}` : "Well covered" };
+    case "needs_details":
+      return {
+        tone: "attention",
+        text: `Covered once you fill in the details${slides ? ` · ${slides}` : ""}${c.coverage_note ? `. ${c.coverage_note}` : ""}`,
+      };
     case "partial":
       return {
         tone: "attention",
