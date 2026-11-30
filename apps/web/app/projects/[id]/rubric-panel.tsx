@@ -143,7 +143,7 @@ function RubricCriteria({
           </Button>
           <Link
             href={`/projects/${projectId}/rubric`}
-            className={buttonVariants({ variant: confirmed ? "outline" : "default" })}
+            className={buttonVariants({ variant: "outline" })}
           >
             {confirmed ? "Edit rubric" : "Review rubric"}
           </Link>

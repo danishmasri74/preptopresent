@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://preptopresent.app/schemas/ai/edit-segment.output.schema.json",
+  "title": "EditSegmentOutput",
+  "description": "One rewritten script segment (spec F-17: regenerate, shorten, make conversational, cover a rubric criterion). Used as the structured-output format of the edit_script_segment job.",
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string",
+      "description": "The new segment, in the script's style (key points: one per line starting with \"- \")."
+    },
+    "keywords": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "2 to 4 short cue words or phrases for the teleprompter."
+    },
+    "est_seconds": {
+      "type": "integer",
+      "description": "Estimated seconds to say the segment aloud at about 140 words per minute."
+    },
+    "criteria": {
+      "type": "array",
+      "items": { "type": "integer" },
+      "description": "Numbers of the rubric criteria the segment addresses."
+    }
+  },
+  "required": ["text", "keywords", "est_seconds", "criteria"],
+  "additionalProperties": false
+}

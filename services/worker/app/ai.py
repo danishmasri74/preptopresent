@@ -88,10 +88,21 @@ def structured_call(
     images: list[bytes] | None = None,
     effort: str = "medium",
     max_tokens: int = 16000,
+    context_text: str | None = None,
+    stream: bool = False,
     client: Any = None,
 ) -> AiResult:
-    """One Claude request whose answer must match a JSON Schema from packages/schemas/ai."""
-    content: list[dict[str, Any]] = [
+    """One Claude request whose answer must match a JSON Schema from packages/schemas/ai.
+
+    context_text: stable material (e.g. the deck) sent first with a cache breakpoint, so later
+    requests about the same material reuse it. stream: for long answers; avoids HTTP timeouts.
+    """
+    content: list[dict[str, Any]] = []
+    if context_text:
+        content.append(
+            {"type": "text", "text": context_text, "cache_control": {"type": "ephemeral"}}
+        )
+    content += [
         {
             "type": "image",
             "source": {
@@ -105,20 +116,25 @@ def structured_call(
     content.append({"type": "text", "text": user_text})
 
     client = client or _client(settings)
+    request: dict[str, Any] = {
+        "model": MODEL,
+        "max_tokens": max_tokens,
+        "betas": [FALLBACK_BETA],
+        "fallbacks": "default",
+        "thinking": {"type": "adaptive"},
+        "output_config": {
+            "effort": effort,
+            "format": {"type": "json_schema", "schema": load_schema(schema_name)},
+        },
+        "system": system,
+        "messages": [{"role": "user", "content": content}],
+    }
     try:
-        response = client.beta.messages.create(
-            model=MODEL,
-            max_tokens=max_tokens,
-            betas=[FALLBACK_BETA],
-            fallbacks="default",
-            thinking={"type": "adaptive"},
-            output_config={
-                "effort": effort,
-                "format": {"type": "json_schema", "schema": load_schema(schema_name)},
-            },
-            system=system,
-            messages=[{"role": "user", "content": content}],
-        )
+        if stream:
+            with client.beta.messages.stream(**request) as live:
+                response = live.get_final_message()
+        else:
+            response = client.beta.messages.create(**request)
     except (anthropic.RateLimitError, anthropic.InternalServerError) as exc:
         raise AiError("provider_busy", str(exc), retryable=True) from exc
     except anthropic.APIConnectionError as exc:

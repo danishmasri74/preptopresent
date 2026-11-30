@@ -10,54 +10,82 @@ import { EXPORT_FORMAT_VERSION, EXPORT_LINK_TTL_S, exportFilename } from "@/lib/
 export async function GET() {
   const { supabase, userId, email } = await requireUser();
 
-  const [profile, consents, surveys, projects, decks, slides, rubrics, criteria] =
-    await Promise.all([
-      supabase
-        .from("profiles")
-        .select("display_name, university, field_of_study, goals, onboarded_at, created_at")
-        .eq("id", userId)
-        .single(),
-      supabase
-        .from("consents")
-        .select("kind, granted, policy_version, created_at")
-        .order("created_at"),
-      supabase
-        .from("confidence_surveys")
-        .select("kind, instrument, items, created_at")
-        .order("created_at"),
-      supabase
-        .from("projects")
-        .select(
-          "id, title, preset, time_limit_s, present_on, audience, qa_enabled, script_style, tone, status, created_at, updated_at",
-        )
-        .order("created_at"),
-      supabase
-        .from("decks")
-        .select(
-          "id, project_id, version, original_filename, file_size, mime_type, page_count, status, source_path, created_at",
-        )
-        .order("created_at"),
-      supabase
-        .from("slides")
-        .select("deck_id, index, title, body_text, notes, visual_count")
-        .order("deck_id")
-        .order("index"),
-      supabase
-        .from("rubrics")
-        .select(
-          "id, project_id, source_kind, original_filename, mime_type, file_size, source_path, pasted_text, status, weights_suggested, model, prompt_version, created_at",
-        )
-        .order("created_at"),
-      supabase
-        .from("rubric_criteria")
-        .select("rubric_id, position, name, weight, description, levels")
-        .order("rubric_id")
-        .order("position"),
-    ]);
+  const [
+    profile,
+    consents,
+    surveys,
+    projects,
+    decks,
+    slides,
+    rubrics,
+    criteria,
+    scripts,
+    segments,
+  ] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("display_name, university, field_of_study, goals, onboarded_at, created_at")
+      .eq("id", userId)
+      .single(),
+    supabase
+      .from("consents")
+      .select("kind, granted, policy_version, created_at")
+      .order("created_at"),
+    supabase
+      .from("confidence_surveys")
+      .select("kind, instrument, items, created_at")
+      .order("created_at"),
+    supabase
+      .from("projects")
+      .select(
+        "id, title, preset, time_limit_s, present_on, audience, qa_enabled, script_style, tone, status, created_at, updated_at",
+      )
+      .order("created_at"),
+    supabase
+      .from("decks")
+      .select(
+        "id, project_id, version, original_filename, file_size, mime_type, page_count, status, source_path, created_at",
+      )
+      .order("created_at"),
+    supabase
+      .from("slides")
+      .select("deck_id, index, title, body_text, notes, visual_count")
+      .order("deck_id")
+      .order("index"),
+    supabase
+      .from("rubrics")
+      .select(
+        "id, project_id, source_kind, original_filename, mime_type, file_size, source_path, pasted_text, status, weights_suggested, model, prompt_version, created_at",
+      )
+      .order("created_at"),
+    supabase
+      .from("rubric_criteria")
+      .select("rubric_id, position, name, weight, description, levels")
+      .order("rubric_id")
+      .order("position"),
+    supabase
+      .from("scripts")
+      .select("id, project_id, version, style, tone, status, model, prompt_version, created_at")
+      .order("created_at"),
+    supabase
+      .from("script_segments")
+      .select("script_id, slide_index, text, keywords, est_seconds, budget_seconds")
+      .order("script_id")
+      .order("slide_index"),
+  ]);
 
-  const failed = [profile, consents, surveys, projects, decks, slides, rubrics, criteria].find(
-    (r) => r.error,
-  );
+  const failed = [
+    profile,
+    consents,
+    surveys,
+    projects,
+    decks,
+    slides,
+    rubrics,
+    criteria,
+    scripts,
+    segments,
+  ].find((r) => r.error);
   if (failed) {
     return NextResponse.json(
       { error: "We couldn't prepare your data. Please try again." },
@@ -138,6 +166,27 @@ export async function GET() {
               weight: c.weight,
               description: c.description,
               levels: c.levels,
+            })),
+        })),
+      scripts: (scripts.data ?? [])
+        .filter((sc) => sc.project_id === p.id)
+        .map((sc) => ({
+          id: sc.id,
+          version: sc.version,
+          style: sc.style,
+          tone: sc.tone,
+          status: sc.status,
+          written_by: sc.model,
+          prompt_version: sc.prompt_version,
+          created_at: sc.created_at,
+          segments: (segments.data ?? [])
+            .filter((g) => g.script_id === sc.id)
+            .map((g) => ({
+              slide: g.slide_index,
+              text: g.text,
+              keywords: g.keywords,
+              est_seconds: g.est_seconds,
+              budget_seconds: g.budget_seconds,
             })),
         })),
     })),

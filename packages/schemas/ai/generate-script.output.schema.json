@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://preptopresent.app/schemas/ai/generate-script.output.schema.json",
+  "title": "GenerateScriptOutput",
+  "description": "A drafted presentation script, one segment per slide (spec F-16). Used as the structured-output format of the generate_script job.",
+  "type": "object",
+  "properties": {
+    "slides": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "description": "The slide's number as given in the request."
+          },
+          "text": {
+            "type": "string",
+            "description": "What to say on this slide. Key points: one point per line, each starting with \"- \". Full script: spoken sentences in paragraphs."
+          },
+          "keywords": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "2 to 4 short cue words or phrases for the teleprompter."
+          },
+          "est_seconds": {
+            "type": "integer",
+            "description": "Estimated seconds to say this slide's script aloud at about 140 words per minute, including natural pauses."
+          },
+          "criteria": {
+            "type": "array",
+            "items": { "type": "integer" },
+            "description": "Numbers of the rubric criteria this slide's script addresses; empty if there is no rubric."
+          }
+        },
+        "required": ["number", "text", "keywords", "est_seconds", "criteria"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["slides"],
+  "additionalProperties": false
+}

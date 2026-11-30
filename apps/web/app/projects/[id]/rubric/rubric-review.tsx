@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { recheckCoverage, saveRubric } from "@/app/projects/actions";
@@ -29,6 +30,8 @@ type Props = {
   hasSlides: boolean;
   confirmed: boolean;
   testMode: boolean;
+  /** A finished script exists, so weak criteria can link to the prep workspace (F-17). */
+  hasScript: boolean;
 };
 
 /** Rubric review (F-15): fix the criteria we read, check slide coverage, confirm. */
@@ -186,6 +189,19 @@ export function RubricReview(props: Props) {
                 reworded={reworded}
                 checking={checking}
                 hasSlides={hasSlides}
+                fix={
+                  props.hasScript && original && !reworded && view?.tone === "attention"
+                    ? original.coverage === "missing" || original.coverage_slides.length === 0
+                      ? {
+                          label: "Suggest content",
+                          href: `/projects/${projectId}/prep?fix=${original.id}`,
+                        }
+                      : {
+                          label: "Fix in script",
+                          href: `/projects/${projectId}/prep?slide=${original.coverage_slides[0]}&fix=${original.id}`,
+                        }
+                    : null
+                }
               />
             </li>
           );
@@ -283,11 +299,13 @@ function CoverageLine({
   reworded,
   checking,
   hasSlides,
+  fix,
 }: {
   view: ReturnType<typeof coverageView>;
   reworded: boolean;
   checking: boolean;
   hasSlides: boolean;
+  fix: { label: string; href: string } | null;
 }) {
   if (!hasSlides) return null;
   if (reworded) {
@@ -321,6 +339,14 @@ function CoverageLine({
       >
         {view.text}
       </span>
+      {fix ? (
+        <Link
+          href={fix.href}
+          className="-my-3 ml-auto flex min-h-11 shrink-0 items-center font-semibold whitespace-nowrap text-primary"
+        >
+          {fix.label}
+        </Link>
+      ) : null}
     </p>
   );
 }

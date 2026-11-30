@@ -4,8 +4,10 @@ import { notFound } from "next/navigation";
 import { getProfile } from "@/lib/auth/session";
 import { DECK_ERROR_MESSAGES, bodyPreview, formatMinutes, presetLabel } from "@/lib/projects";
 import type { RubricCriterion } from "@/lib/rubrics";
+import type { ScriptSegment, ScriptSummary } from "@/lib/scripts";
 import { DeckUploader, ProcessingWatcher } from "./deck-panels";
 import { RubricPanel, type RubricSummary } from "./rubric-panel";
+import { ScriptDraft, ScriptView } from "./script-panel";
 
 export const metadata: Metadata = { title: "Project" };
 
@@ -34,7 +36,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
 
   const { data: project } = await supabase
     .from("projects")
-    .select("id, title, preset, time_limit_s")
+    .select("id, title, preset, time_limit_s, script_style, tone")
     .eq("id", id)
     .maybeSingle();
   if (!project) notFound();
@@ -66,6 +68,33 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
       .eq("rubric_id", rubric.id)
       .order("position");
     criteria = (data ?? []) as RubricCriterion[];
+  }
+
+  const { data: scriptRow } = await supabase
+    .from("scripts")
+    .select("id, version, status, error_code, style, tone, model, created_at")
+    .eq("project_id", id)
+    .order("version", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const script = scriptRow as ScriptSummary | null;
+  let segments: ScriptSegment[] = [];
+  let criteriaNames: Record<string, string> = {};
+  if (script?.status === "ready") {
+    const { data } = await supabase
+      .from("script_segments")
+      .select("id, slide_index, text, keywords, est_seconds, budget_seconds, criteria_ids")
+      .eq("script_id", script.id)
+      .order("slide_index");
+    segments = (data ?? []) as ScriptSegment[];
+    const ids = [...new Set(segments.flatMap((s) => s.criteria_ids))];
+    if (ids.length) {
+      const { data: named } = await supabase
+        .from("rubric_criteria")
+        .select("id, name")
+        .in("id", ids);
+      criteriaNames = Object.fromEntries((named ?? []).map((c) => [c.id, c.name]));
+    }
   }
 
   let slides: (Slide & { imageUrl: string | null })[] = [];
@@ -145,45 +174,77 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
                 rubric={rubric}
                 criteria={criteria}
               />
-              <div className="flex items-baseline justify-between gap-4">
-                <h2 className="text-xl font-bold">Your slides</h2>
-                <p className="text-sm text-muted-foreground">
-                  From {deck.original_filename}. Script drafting comes next.
-                </p>
-              </div>
-              <ol className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4">
-                {slides.map((s) => (
-                  <li
-                    key={s.id}
-                    className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card"
-                  >
-                    {s.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URLs; next/image adds nothing here
-                      <img
-                        src={s.imageUrl}
-                        alt={`Slide ${s.index}${s.title ? `: ${s.title}` : ""}`}
-                        className="aspect-video w-full border-b border-border object-contain"
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="aspect-video w-full bg-muted" aria-hidden="true" />
-                    )}
-                    <div className="flex flex-col gap-1 p-4">
-                      <span className="text-xs font-semibold text-muted-foreground">
-                        Slide {s.index}
-                      </span>
-                      <span className="line-clamp-1 font-semibold">
-                        {s.title ?? "Untitled slide"}
-                      </span>
-                      {bodyPreview(s.title, s.body_text) ? (
-                        <span className="line-clamp-2 text-sm text-muted-foreground">
-                          {bodyPreview(s.title, s.body_text)}
-                        </span>
-                      ) : null}
-                    </div>
-                  </li>
-                ))}
-              </ol>
+              {script?.status === "ready" ? (
+                <ScriptView
+                  key={script.id}
+                  projectId={id}
+                  script={script}
+                  segments={segments}
+                  slides={slides.map((s) => ({
+                    index: s.index,
+                    title: s.title,
+                    imageUrl: s.imageUrl,
+                  }))}
+                  timeLimitS={project.time_limit_s}
+                  criteriaNames={criteriaNames}
+                />
+              ) : (
+                <>
+                  <ScriptDraft
+                    projectId={id}
+                    script={script}
+                    settings={{
+                      style: project.script_style,
+                      tone: project.tone,
+                      timeLimitS: project.time_limit_s,
+                    }}
+                    rubric={
+                      rubric?.status === "confirmed"
+                        ? "confirmed"
+                        : rubric?.status === "parsed"
+                          ? "unreviewed"
+                          : "none"
+                    }
+                  />
+                  <div className="flex items-baseline justify-between gap-4">
+                    <h2 className="text-xl font-bold">Your slides</h2>
+                    <p className="text-sm text-muted-foreground">From {deck.original_filename}</p>
+                  </div>
+                  <ol className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4">
+                    {slides.map((s) => (
+                      <li
+                        key={s.id}
+                        className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card"
+                      >
+                        {s.imageUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URLs; next/image adds nothing here
+                          <img
+                            src={s.imageUrl}
+                            alt={`Slide ${s.index}${s.title ? `: ${s.title}` : ""}`}
+                            className="aspect-video w-full border-b border-border object-contain"
+                            loading="lazy"
+                          />
+                        ) : (
+                          <div className="aspect-video w-full bg-muted" aria-hidden="true" />
+                        )}
+                        <div className="flex flex-col gap-1 p-4">
+                          <span className="text-xs font-semibold text-muted-foreground">
+                            Slide {s.index}
+                          </span>
+                          <span className="line-clamp-1 font-semibold">
+                            {s.title ?? "Untitled slide"}
+                          </span>
+                          {bodyPreview(s.title, s.body_text) ? (
+                            <span className="line-clamp-2 text-sm text-muted-foreground">
+                              {bodyPreview(s.title, s.body_text)}
+                            </span>
+                          ) : null}
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              )}
             </>
           )}
         </div>

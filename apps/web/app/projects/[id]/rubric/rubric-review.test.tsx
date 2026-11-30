@@ -53,6 +53,7 @@ function renderReview(overrides: Partial<Parameters<typeof RubricReview>[0]> = {
       hasSlides
       confirmed={false}
       testMode={false}
+      hasScript={false}
       {...overrides}
     />,
   );
@@ -158,5 +159,30 @@ describe("RubricReview", () => {
   it("uses 'Save changes' once the rubric is confirmed", () => {
     renderReview({ confirmed: true });
     expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
+  });
+
+  it("links weak criteria to the prep workspace once a script exists", () => {
+    renderReview({
+      hasScript: true,
+      criteria: [
+        criteria[0],
+        criteria[1],
+        { ...criteria[1], id: "c3", name: "Limits", coverage: "missing", coverage_slides: [] },
+      ],
+    });
+    expect(screen.getByRole("link", { name: "Fix in script" })).toHaveAttribute(
+      "href",
+      `/projects/${projectId}/prep?slide=8&fix=c2`,
+    );
+    expect(screen.getByRole("link", { name: "Suggest content" })).toHaveAttribute(
+      "href",
+      `/projects/${projectId}/prep?fix=c3`,
+    );
+    expect(screen.getAllByRole("link")).toHaveLength(2); // none for well-covered criteria
+  });
+
+  it("hides fix links until there is a script", () => {
+    renderReview();
+    expect(screen.queryByRole("link", { name: "Fix in script" })).not.toBeInTheDocument();
   });
 });

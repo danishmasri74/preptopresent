@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "smoke:e2e": "node --env-file=.env.local scripts/smoke-e2e.mjs",
     "smoke:deck": "node --env-file=.env.local scripts/smoke-deck.mjs",
-    "smoke:rubric": "node --env-file=.env.local scripts/smoke-rubric.mjs"
+    "smoke:rubric": "node --env-file=.env.local scripts/smoke-rubric.mjs",
+    "smoke:script": "node --env-file=.env.local scripts/smoke-script.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

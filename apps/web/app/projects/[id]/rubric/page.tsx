@@ -30,7 +30,7 @@ export default async function RubricReviewPage({ params }: PageProps<"/projects/
     redirect(`/projects/${id}`);
   }
 
-  const [{ data: criteria, error }, { data: deck }] = await Promise.all([
+  const [{ data: criteria, error }, { data: deck }, { data: script }] = await Promise.all([
     supabase
       .from("rubric_criteria")
       .select("id, position, name, weight, description, coverage, coverage_slides, coverage_note")
@@ -41,6 +41,13 @@ export default async function RubricReviewPage({ params }: PageProps<"/projects/
       .select("id")
       .eq("project_id", id)
       .eq("status", "ready")
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from("scripts")
+      .select("status")
+      .eq("project_id", id)
+      .order("version", { ascending: false })
       .limit(1)
       .maybeSingle(),
   ]);
@@ -79,6 +86,7 @@ export default async function RubricReviewPage({ params }: PageProps<"/projects/
               hasSlides={Boolean(deck)}
               confirmed={rubric.status === "confirmed"}
               testMode={rubric.model === "mock"}
+              hasScript={script?.status === "ready"}
             />
           )}
         </div>

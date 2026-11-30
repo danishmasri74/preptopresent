@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { deckPath, newProjectSchema, registerDeckSchema } from "@/lib/projects";
 import {
@@ -213,5 +214,86 @@ export async function recheckCoverage(input: {
   });
   if (error) return { ok: false, message: GENERIC };
   revalidatePath(`/projects/${input.projectId}/rubric`);
+  return { ok: true, data: null };
+}
+
+/** Asks for a new script draft (F-16). Reuses a draft that is still being written. */
+export async function draftScript(input: { projectId: string }): Promise<ActionResult<null>> {
+  const parsed = z.object({ projectId: z.uuid() }).safeParse(input);
+  if (!parsed.success) return { ok: false, message: GENERIC };
+  const { supabase } = await requireUser();
+  const { error } = await supabase.rpc("request_script", { p_project_id: parsed.data.projectId });
+  if (error) {
+    return {
+      ok: false,
+      message: error.message.includes("slides are not ready")
+        ? "Your slides need to finish processing before we can draft a script."
+        : "We couldn't start your script. Please try again.",
+    };
+  }
+  revalidatePath(`/projects/${parsed.data.projectId}`);
+  return { ok: true, data: null };
+}
+
+const segmentSaveSchema = z.object({
+  projectId: z.uuid(),
+  segmentId: z.uuid(),
+  text: z.string().max(6000, "This slide's script is too long.").optional(),
+  budgetSeconds: z.number().int().min(0).max(900).multipleOf(5).optional(),
+});
+
+/** Prep workspace (F-17): saves a slide's script text and/or time budget. */
+export async function saveSegment(input: {
+  projectId: string;
+  segmentId: string;
+  text?: string;
+  budgetSeconds?: number;
+}): Promise<ActionResult<{ estSeconds: number }>> {
+  const parsed = segmentSaveSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, message: parsed.error.issues[0]?.message ?? "Couldn't save." };
+  }
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.rpc("update_script_segment", {
+    p_segment_id: parsed.data.segmentId,
+    p_text: parsed.data.text ?? null,
+    p_budget_seconds: parsed.data.budgetSeconds ?? null,
+  });
+  if (error) {
+    return {
+      ok: false,
+      message: error.message.includes("being rewritten")
+        ? "This slide is being rewritten. Wait for it to finish, then edit."
+        : "We couldn't save that change.",
+    };
+  }
+  revalidatePath(`/projects/${parsed.data.projectId}/prep`);
+  return { ok: true, data: { estSeconds: Number(data) } };
+}
+
+const segmentEditSchema = z.object({
+  projectId: z.uuid(),
+  segmentId: z.uuid(),
+  instruction: z.enum(["regenerate", "shorten", "conversational", "cover_criterion"]),
+  criterionId: z.uuid().optional(),
+});
+
+/** Asks the AI to rewrite one slide's script (regenerate, shorten, conversational, cover). */
+export async function requestSegmentEdit(input: {
+  projectId: string;
+  segmentId: string;
+  instruction: "regenerate" | "shorten" | "conversational" | "cover_criterion";
+  criterionId?: string;
+}): Promise<ActionResult<null>> {
+  const parsed = segmentEditSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: GENERIC };
+  const { supabase } = await requireUser();
+  const { error } = await supabase.rpc("request_segment_edit", {
+    p_segment_id: parsed.data.segmentId,
+    p_instruction: parsed.data.instruction,
+    p_criterion_id: parsed.data.criterionId ?? null,
+  });
+  if (error) return { ok: false, message: "We couldn't start that rewrite. Please try again." };
+  revalidatePath(`/projects/${parsed.data.projectId}/prep`);
   return { ok: true, data: null };
 }
