@@ -126,7 +126,10 @@ describe("PrepWorkspace", () => {
     expect(screen.getByLabelText("Script for slide 1")).toHaveValue("- Greet the panel");
     expect(screen.getByRole("combobox", { name: /time budget for slide 1/i })).toHaveValue("30");
     expect(screen.getByText(/2 rubric criteria are/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Rehearse" })).toBeDisabled();
+    expect(screen.getByRole("link", { name: "Rehearse" })).toHaveAttribute(
+      "href",
+      `/projects/${projectId}/rehearse`,
+    );
   });
 
   it("switches slides and shows placeholders, keywords and criteria", async () => {

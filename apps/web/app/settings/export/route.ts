@@ -21,6 +21,9 @@ export async function GET() {
     criteria,
     scripts,
     segments,
+    sessions,
+    checkins,
+    slideEvents,
   ] = await Promise.all([
     supabase
       .from("profiles")
@@ -72,6 +75,18 @@ export async function GET() {
       .select("script_id, slide_index, text, keywords, est_seconds, budget_seconds")
       .order("script_id")
       .order("slide_index"),
+    supabase
+      .from("sessions")
+      .select(
+        "id, project_id, type, slide_from, slide_to, settings, audio_only, time_limit_s, status, duration_s, ended_by, started_at, finished_at",
+      )
+      .order("started_at"),
+    supabase.from("session_checkins").select("session_id, phase, confidence, created_at"),
+    supabase
+      .from("slide_events")
+      .select("session_id, t_ms, slide_index, kind")
+      .order("session_id")
+      .order("t_ms"),
   ]);
 
   const failed = [
@@ -85,6 +100,9 @@ export async function GET() {
     criteria,
     scripts,
     segments,
+    sessions,
+    checkins,
+    slideEvents,
   ].find((r) => r.error);
   if (failed) {
     return NextResponse.json(
@@ -189,8 +207,32 @@ export async function GET() {
               budget_seconds: g.budget_seconds,
             })),
         })),
+      rehearsals: (sessions.data ?? [])
+        .filter((r) => r.project_id === p.id)
+        .map((r) => ({
+          id: r.id,
+          type: r.type,
+          slide_from: r.slide_from,
+          slide_to: r.slide_to,
+          settings: r.settings,
+          audio_only: r.audio_only,
+          time_limit_s: r.time_limit_s,
+          status: r.status,
+          duration_s: r.duration_s,
+          ended_by: r.ended_by,
+          started_at: r.started_at,
+          finished_at: r.finished_at,
+          confidence: Object.fromEntries(
+            (checkins.data ?? [])
+              .filter((c) => c.session_id === r.id)
+              .map((c) => [c.phase, c.confidence]),
+          ),
+          slide_timeline: (slideEvents.data ?? [])
+            .filter((e) => e.session_id === r.id)
+            .map((e) => ({ t_ms: e.t_ms, slide: e.slide_index, kind: e.kind })),
+        })),
     })),
-    // Rehearsals, transcripts, scores and recordings are added here as those features ship.
+    // Recordings, transcripts and scores are added here as those features ship.
   };
 
   return new NextResponse(JSON.stringify(body, null, 2), {

@@ -178,11 +178,8 @@ export function PrepWorkspace(props: Props) {
           est. {formatDuration(totalEst)} of {formatDuration(timeLimitS)}
         </span>
         <div className="ml-auto flex items-center gap-3">
-          <span id="rehearse-note" className="text-xs text-muted-foreground">
-            Rehearsal comes next
-          </span>
-          <Button disabled aria-describedby="rehearse-note">
-            Rehearse
+          <Button asChild>
+            <Link href={`/projects/${projectId}/rehearse`}>Rehearse</Link>
           </Button>
         </div>
       </header>
