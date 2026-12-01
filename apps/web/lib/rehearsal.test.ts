@@ -133,6 +133,7 @@ describe("validation", () => {
     slideTo: 4,
     script: "keywords" as const,
     showCamera: false,
+    saveVideo: true,
     audioOnly: false,
     confidence: 3,
   };

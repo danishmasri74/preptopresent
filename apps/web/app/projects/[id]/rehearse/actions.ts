@@ -22,7 +22,7 @@ export async function startSession(
     p_type: v.type,
     p_slide_from: v.type === "range" ? v.slideFrom : null,
     p_slide_to: v.type === "range" ? v.slideTo : null,
-    p_settings: { script: v.script, show_camera: v.showCamera },
+    p_settings: { script: v.script, show_camera: v.showCamera, save_video: v.saveVideo },
     p_audio_only: v.audioOnly,
     p_confidence: v.confidence,
   });

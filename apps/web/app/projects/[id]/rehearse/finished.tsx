@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { FormError } from "@/components/form";
 import { type RehearsalSlide, formatClock, slideDurations } from "@/lib/rehearsal";
+import { UploadMessage } from "@/components/upload-message";
+import type { UploadState } from "@/lib/recording/uploader";
 import { cn } from "@/lib/utils";
 import { recordCheckin } from "./actions";
 import type { LiveResult } from "./live";
@@ -16,6 +18,9 @@ type Props = {
   slides: RehearsalSlide[];
   preConfidence: number;
   hasScript: boolean;
+  /** This run's background upload, once the uploader has picked it up. */
+  upload?: UploadState;
+  recordError?: string | null;
 };
 
 const CONFIDENCE = [1, 2, 3, 4, 5];
@@ -29,6 +34,8 @@ export function Finished({
   slides,
   preConfidence,
   hasScript,
+  upload,
+  recordError,
 }: Props) {
   const [confidence, setConfidence] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -58,9 +65,29 @@ export function Finished({
           <p className="text-[15px] leading-relaxed text-muted-foreground">
             {tooShort
               ? "Talks shorter than a minute don't get a score. Rehearse again when you're ready."
-              : "Recording and your feedback report arrive in the next update. For now, here's how you used your time."}
+              : "Your feedback report arrives in the next update. For now, here's how you used your time."}
           </p>
         </div>
+
+        {!tooShort ? (
+          <section
+            aria-label="Recording upload"
+            className="flex flex-col gap-1.5 rounded-[14px] border border-border bg-card p-4 text-sm"
+          >
+            {recordError ? (
+              <p role="alert" className="font-semibold text-attention-foreground">
+                {recordError}
+              </p>
+            ) : null}
+            <div role="status">
+              {upload ? (
+                <UploadMessage upload={upload} />
+              ) : (
+                <p className="text-muted-foreground">Preparing your recording for upload…</p>
+              )}
+            </div>
+          </section>
+        ) : null}
 
         {!tooShort ? (
           <section

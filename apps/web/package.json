@@ -14,9 +14,12 @@
     "smoke:deck": "node --env-file=.env.local scripts/smoke-deck.mjs",
     "smoke:rubric": "node --env-file=.env.local scripts/smoke-rubric.mjs",
     "smoke:script": "node --env-file=.env.local scripts/smoke-script.mjs",
-    "smoke:rehearsal": "node --env-file=.env.local scripts/smoke-rehearsal.mjs"
+    "smoke:rehearsal": "node --env-file=.env.local scripts/smoke-rehearsal.mjs",
+    "smoke:recording": "node --env-file=.env.local scripts/smoke-recording.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1182.0",
+    "@aws-sdk/s3-request-presigner": "^3.1182.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.1",
     "class-variance-authority": "^0.7.1",
@@ -43,6 +46,7 @@
     "@vitejs/plugin-react": "^6.3.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "fake-indexeddb": "^6.2.8",
     "jsdom": "^31.0.1",
     "tailwindcss": "4.3.3",
     "typescript": "^5",

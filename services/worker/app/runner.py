@@ -16,6 +16,7 @@ from supabase import create_client
 from app.config import get_settings
 from app.context import JobContext
 from app.jobs import dispatch
+from app.r2 import R2Videos
 
 log = logging.getLogger("worker.runner")
 
@@ -48,7 +49,9 @@ update public.jobs
 """
 
 
-def run_once(conn: psycopg.Connection[dict[str, Any]], supabase: Any = None) -> bool:
+def run_once(
+    conn: psycopg.Connection[dict[str, Any]], supabase: Any = None, r2: Any = None
+) -> bool:
     """Claim and run a single job. Returns True if a job was processed."""
     with conn.transaction():
         row = conn.execute(CLAIM_SQL).fetchone()
@@ -59,6 +62,7 @@ def run_once(conn: psycopg.Connection[dict[str, Any]], supabase: Any = None) -> 
     ctx = JobContext(
         conn=conn,
         supabase=supabase,
+        r2=r2,
         attempt=row["attempts"],
         max_attempts=row["max_attempts"],
         extra={"job_id": row["id"]},
@@ -92,12 +96,15 @@ def run_forever() -> None:
     elif settings.anthropic_api_key is None:
         log.warning("ANTHROPIC_API_KEY is not set: AI jobs will fail (set it, or AI_MODE=mock)")
     supabase = create_client(settings.supabase_url, settings.supabase_secret_key.get_secret_value())
+    r2 = R2Videos.from_settings(settings)
+    if r2 is None:
+        log.warning("R2_* is not set: account deletion can't remove rehearsal videos")
     with psycopg.connect(
         settings.database_url.get_secret_value(), row_factory=dict_row, autocommit=True
     ) as conn:
         log.info("worker started")
         while True:
-            if not run_once(conn, supabase):
+            if not run_once(conn, supabase, r2):
                 time.sleep(settings.poll_interval_s)
 
 

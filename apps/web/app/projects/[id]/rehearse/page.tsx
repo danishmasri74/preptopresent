@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Rehearse" };
 /** Rehearsal (F-20–F-25): setup, then the live run, then the finish screen, on one page. */
 export default async function RehearsePage({ params }: PageProps<"/projects/[id]/rehearse">) {
   const { id } = await params;
-  const { supabase } = await getProfile();
+  const { supabase, userId } = await getProfile();
 
   const { data: project } = await supabase
     .from("projects")
@@ -75,6 +75,7 @@ export default async function RehearsePage({ params }: PageProps<"/projects/[id]
   return (
     <Rehearsal
       projectId={id}
+      userId={userId}
       title={project.title}
       timeLimitS={project.time_limit_s}
       slides={slides}

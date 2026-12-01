@@ -91,6 +91,7 @@ describe("Setup", () => {
       to: 3,
       script: "keywords",
       showCamera: false,
+      saveVideo: true,
       confidence: 4,
     });
   });
@@ -166,6 +167,33 @@ describe("Finished", () => {
   };
 
   beforeEach(() => recordCheckin.mockReset().mockResolvedValue({ ok: true, data: null }));
+
+  it("shows the recording upload and a recording problem", () => {
+    render(
+      <Finished
+        projectId={projectId}
+        sessionId={projectId}
+        status="recorded"
+        result={result}
+        slides={slides}
+        preConfidence={2}
+        hasScript
+        recordError="Part of your recording couldn't be saved on this device."
+        upload={{
+          sessionId: projectId,
+          projectId,
+          phase: "offline",
+          pendingBytes: 1024 * 1024,
+          sentBytes: 0,
+          recording: false,
+        }}
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("couldn't be saved");
+    const upload = screen.getByRole("region", { name: "Recording upload" });
+    expect(upload).toHaveTextContent("Waiting for your connection");
+    expect(upload).toHaveTextContent("1.0 MB left");
+  });
 
   it("records how the student feels and lists time per slide", async () => {
     render(

@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://preptopresent.app/schemas/ai/session-feedback.output.schema.json",
+  "title": "SessionFeedbackOutput",
+  "description": "The report overview's coaching notes for one rehearsal (spec F-32, §6): a one-line summary, up to 2 strengths and up to 2 focus areas, each tied to a moment. Used as the structured-output format of the analyze_session job's feedback stage.",
+  "type": "object",
+  "properties": {
+    "summary": {
+      "type": "string",
+      "description": "One encouraging sentence, at most 25 words, strengths first."
+    },
+    "strengths": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string", "description": "At most 6 words." },
+          "detail": {
+            "type": "string",
+            "description": "One sentence citing a provided number or transcript detail, at most 25 words."
+          },
+          "moment_id": {
+            "type": "integer",
+            "description": "The id of the provided moment this is about, or 0 if none fits."
+          }
+        },
+        "required": ["title", "detail", "moment_id"],
+        "additionalProperties": false
+      }
+    },
+    "focus_areas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string", "description": "At most 6 words." },
+          "detail": {
+            "type": "string",
+            "description": "What happened, citing a provided number, moment or slide, at most 25 words."
+          },
+          "next_action": {
+            "type": "string",
+            "description": "One concrete thing to try in the next rehearsal, at most 20 words."
+          },
+          "moment_id": {
+            "type": "integer",
+            "description": "The id of the provided moment to watch, or 0 if it is about a slide instead."
+          },
+          "slide": {
+            "type": "integer",
+            "description": "The slide number it is about, or 0."
+          }
+        },
+        "required": ["title", "detail", "next_action", "moment_id", "slide"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["summary", "strengths", "focus_areas"],
+  "additionalProperties": false
+}

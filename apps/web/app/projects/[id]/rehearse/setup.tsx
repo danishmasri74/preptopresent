@@ -24,6 +24,7 @@ export type SetupChoice = {
   to: number;
   script: ScriptMode;
   showCamera: boolean;
+  saveVideo: boolean;
   confidence: number;
 };
 
@@ -57,6 +58,7 @@ export function Setup(props: Props) {
   const [to, setTo] = useState(Math.min(slides.length, 3));
   const [script, setScript] = useState<ScriptMode>(hasScript ? "keywords" : "hidden");
   const [showCamera, setShowCamera] = useState(false);
+  const [saveVideo, setSaveVideo] = useState(true);
 
   // Re-evaluate "heard you recently" as time passes.
   useEffect(() => {
@@ -76,7 +78,15 @@ export function Setup(props: Props) {
 
   function start() {
     if (blockers.length || confidence === null) return;
-    props.onStart({ type, from, to, script, showCamera, confidence });
+    props.onStart({
+      type,
+      from,
+      to,
+      script,
+      showCamera,
+      saveVideo: saveVideo && !audioOnly,
+      confidence,
+    });
   }
 
   return (
@@ -301,6 +311,23 @@ export function Setup(props: Props) {
                     onCheckedChange={setShowCamera}
                   />
                 </div>
+                <div className="flex min-h-11 items-center justify-between gap-4 py-2.5 text-[13.5px]">
+                  <label htmlFor="save-video">Save video for replay</label>
+                  <Switch
+                    id="save-video"
+                    checked={saveVideo && !audioOnly}
+                    disabled={audioOnly}
+                    onCheckedChange={setSaveVideo}
+                    aria-describedby="save-video-note"
+                  />
+                </div>
+                <p id="save-video-note" className="pb-2 text-xs text-muted-foreground">
+                  {audioOnly
+                    ? "Audio-only run: your voice is recorded for feedback, no video."
+                    : saveVideo
+                      ? "Kept privately in your account until you delete it. Audio is always recorded for feedback."
+                      : "Only audio is recorded, for your feedback. You won't be able to replay this run."}
+                </p>
               </div>
             </details>
 

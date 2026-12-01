@@ -49,6 +49,7 @@ def ping(payload: dict[str, Any], ctx: JobContext) -> dict[str, Any]:
 
 # Register handlers that live in their own modules.
 from app import (  # noqa: E402,F401
+    analyze_session,
     delete_account,
     edit_segment,
     generate_script,

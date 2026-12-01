@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/logo";
+import { UploadStatus } from "@/components/upload-status";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -56,6 +57,7 @@ export function AppShell({ active, displayName, children }: Props) {
         </div>
       </aside>
       <main className="min-w-0 flex-[999_1_560px] px-12 py-12">{children}</main>
+      <UploadStatus />
     </div>
   );
 }

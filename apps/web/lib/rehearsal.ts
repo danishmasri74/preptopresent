@@ -27,6 +27,7 @@ export const startSessionSchema = z
     slideTo: z.number().int().min(1).nullable(),
     script: z.enum(["full", "keywords", "hidden"]),
     showCamera: z.boolean(),
+    saveVideo: z.boolean(),
     audioOnly: z.boolean(),
     confidence: z.number().int().min(1).max(5),
   })

@@ -42,6 +42,10 @@ type Props = {
   stream: MediaStream | null;
   showCamera: boolean;
   onFinish: (result: LiveResult) => void;
+  /** The recorder pauses and resumes with the clock. */
+  onPauseChange?: (paused: boolean) => void;
+  /** Latest timeline, kept with the recording so a crashed tab can still be finished. */
+  onTimeline?: (timeline: { durationMs: number; events: SlideEvent[] }) => void;
 };
 
 const INTERACTIVE = new Set(["BUTTON", "A", "INPUT", "SELECT", "TEXTAREA", "SUMMARY"]);
@@ -55,6 +59,8 @@ export function Live({
   stream,
   showCamera,
   onFinish,
+  onPauseChange,
+  onTimeline,
 }: Props) {
   // The clock and the timeline are state so the screen re-renders from them; `done` only guards
   // against finishing twice.
@@ -91,6 +97,10 @@ export function Live({
     const tick = setInterval(() => setNow(performance.now()), 250);
     return () => clearInterval(tick);
   }, []);
+
+  useEffect(() => {
+    onTimeline?.({ durationMs: Math.round(Math.min(elapsedMs, timeLimitMs)), events });
+  }, [onTimeline, elapsedMs, timeLimitMs, events]);
 
   // Load every slide image up front, so changing slides mid-talk never shows the previous one.
   useEffect(() => {
@@ -137,12 +147,14 @@ export function Live({
       const resumed = resumeClock(clock, t);
       setEvents((list) => [...list, event("resume", slide.index, resumed, t)]);
       setClock(resumed);
+      onPauseChange?.(false);
     } else {
       setEvents((list) => [...list, event("pause", slide.index, clock, t)]);
       setClock(pauseClock(clock, t));
+      onPauseChange?.(true);
     }
     setNow(t);
-  }, [paused, clock, slide, event]);
+  }, [paused, clock, slide, event, onPauseChange]);
 
   useEffect(() => {
     if (paused) resumeButton.current?.focus();

@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     ai_mode: Literal["live", "mock"] = "live"
     # ElevenLabs: Scribe v3 transcription and Eleven v4 examiner voices (one key).
     elevenlabs_api_key: SecretStr | None = None
-    # Cloudflare R2 (rehearsal videos): the worker only deletes videos (delete_media job).
+    # Cloudflare R2 (rehearsal videos): the worker only deletes videos (account and media deletion).
     r2_account_id: str | None = None
     r2_access_key_id: str | None = None
     r2_secret_access_key: SecretStr | None = None

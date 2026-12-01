@@ -10,6 +10,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
+from app.config import get_settings
 from app.context import JobContext
 from app.jobs import job
 
@@ -59,7 +60,15 @@ def delete_account(payload: dict[str, Any], ctx: JobContext) -> dict[str, Any]:
             storage.remove(paths[i : i + REMOVE_BATCH])
             removed += len(paths[i : i + REMOVE_BATCH])
 
-    # Phase 3: delete rehearsal videos under "<user_id>/" in R2 here, before the user row goes.
+    # Rehearsal videos in R2 ("<user_id>/<session_id>.webm"), before the user row goes: once the
+    # rows cascade away nothing would point at them any more.
+    videos = 0
+    if ctx.r2 is not None:
+        videos = ctx.r2.delete_prefix(f"{user_id}/")
+    elif get_settings().environment == "production":
+        raise RuntimeError("R2 is not configured; refusing to leave videos behind")
+    else:
+        log.warning("R2 not configured: skipped video deletion for %s", user_id)
 
     # 2. The auth user. Every user-owned table references auth.users with ON DELETE CASCADE.
     try:
@@ -69,5 +78,5 @@ def delete_account(payload: dict[str, Any], ctx: JobContext) -> dict[str, Any]:
             raise
         log.info("user %s already deleted", user_id)
 
-    log.info("deleted account %s (%d files)", user_id, removed)
-    return {"files_removed": removed}
+    log.info("deleted account %s (%d files, %d videos)", user_id, removed, videos)
+    return {"files_removed": removed, "videos_removed": videos}

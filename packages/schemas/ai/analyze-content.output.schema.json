@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://preptopresent.app/schemas/ai/analyze-content.output.schema.json",
+  "title": "AnalyzeContentOutput",
+  "description": "What a rehearsal actually said, judged from its transcript (spec \u00a75.1 rubric coverage and structure). Used as the structured-output format of the analyze_session job's content stage.",
+  "type": "object",
+  "properties": {
+    "structure": {
+      "type": "object",
+      "properties": {
+        "opening": {
+          "type": "object",
+          "properties": {
+            "present": {
+              "type": "boolean"
+            },
+            "t_s": {
+              "type": "integer",
+              "description": "Seconds into the talk where it happens (the first instance); 0 when absent."
+            },
+            "note": {
+              "type": "string",
+              "description": "One short sentence on what the student did or could do. At most 20 words."
+            }
+          },
+          "required": ["present", "t_s", "note"],
+          "additionalProperties": false
+        },
+        "roadmap": {
+          "type": "object",
+          "properties": {
+            "present": {
+              "type": "boolean"
+            },
+            "t_s": {
+              "type": "integer",
+              "description": "Seconds into the talk where it happens (the first instance); 0 when absent."
+            },
+            "note": {
+              "type": "string",
+              "description": "One short sentence on what the student did or could do. At most 20 words."
+            }
+          },
+          "required": ["present", "t_s", "note"],
+          "additionalProperties": false
+        },
+        "signposting": {
+          "type": "object",
+          "properties": {
+            "present": {
+              "type": "boolean"
+            },
+            "t_s": {
+              "type": "integer",
+              "description": "Seconds into the talk where it happens (the first instance); 0 when absent."
+            },
+            "note": {
+              "type": "string",
+              "description": "One short sentence on what the student did or could do. At most 20 words."
+            }
+          },
+          "required": ["present", "t_s", "note"],
+          "additionalProperties": false
+        },
+        "conclusion": {
+          "type": "object",
+          "properties": {
+            "present": {
+              "type": "boolean"
+            },
+            "t_s": {
+              "type": "integer",
+              "description": "Seconds into the talk where it happens (the first instance); 0 when absent."
+            },
+            "note": {
+              "type": "string",
+              "description": "One short sentence on what the student did or could do. At most 20 words."
+            }
+          },
+          "required": ["present", "t_s", "note"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["opening", "roadmap", "signposting", "conclusion"],
+      "additionalProperties": false
+    },
+    "criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "description": "The criterion's number as given in the request."
+          },
+          "coverage": {
+            "type": "string",
+            "enum": ["covered", "partial", "missing", "not_assessable"],
+            "description": "Judged from what the student said. not_assessable: the criterion is about delivery, timing or answering questions, which are measured separately."
+          },
+          "t_s": {
+            "type": "integer",
+            "description": "Seconds into the talk where the strongest evidence starts; 0 when missing or not_assessable."
+          },
+          "note": {
+            "type": "string",
+            "description": "For partial or missing: what was not said, at most 25 words. Otherwise a short description of the evidence."
+          }
+        },
+        "required": ["number", "coverage", "t_s", "note"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["structure", "criteria"],
+  "additionalProperties": false
+}

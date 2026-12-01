@@ -1,0 +1,283 @@
+{
+  "metrics": [
+    {
+      "key": "total_time_ratio",
+      "value": 0.917,
+      "score": 100.0,
+      "quality": "ok",
+      "slide_index": null,
+      "detail": {
+        "duration_s": 55.0,
+        "target_s": 60
+      }
+    },
+    {
+      "key": "slide_time_s",
+      "value": 32.0,
+      "score": null,
+      "quality": "ok",
+      "slide_index": 1,
+      "detail": {
+        "budget_s": 25,
+        "over_budget": true
+      }
+    },
+    {
+      "key": "slide_time_s",
+      "value": 23.0,
+      "score": null,
+      "quality": "ok",
+      "slide_index": 2,
+      "detail": {
+        "budget_s": 30,
+        "over_budget": false
+      }
+    },
+    {
+      "key": "slides_on_budget_pct",
+      "value": 50.0,
+      "score": 25.0,
+      "quality": "ok",
+      "slide_index": null,
+      "detail": {
+        "slides": 2,
+        "within": 1
+      }
+    },
+    {
+      "key": "pace_wpm",
+      "value": 109.6,
+      "score": 48.9,
+      "quality": "ok",
+      "slide_index": null,
+      "detail": {
+        "words": 79,
+        "speaking_s": 43.3
+      }
+    },
+    {
+      "key": "fillers_per_min",
+      "value": 9.71,
+      "score": 0.0,
+      "quality": "ok",
+      "slide_index": null,
+      "detail": {
+        "count": 7,
+        "acoustic": 4,
+        "discourse": 3
+      }
+    },
+    {
+      "key": "long_pauses_per_5min",
+      "value": 5.45,
+      "score": 0.0,
+      "quality": "ok",
+      "slide_index": null,
+      "detail": {
+        "count": 1
+      }
+    },
+    {
+      "key": "good_pauses",
+      "value": 10.0,
+      "score": null,
+      "quality": "ok",
+      "slide_index": null,
+      "detail": {}
+    },
+    {
+      "key": "unclear_pct",
+      "value": 2.5,
+      "score": 100.0,
+      "quality": "ok",
+      "slide_index": null,
+      "detail": {
+        "count": 2
+      }
+    },
+    {
+      "key": "slide_pace_wpm",
+      "value": 82.5,
+      "score": null,
+      "quality": "ok",
+      "slide_index": 1,
+      "detail": {
+        "fillers": 5,
+        "seconds": 32.0
+      }
+    },
+    {
+      "key": "slide_pace_wpm",
+      "value": 91.3,
+      "score": null,
+      "quality": "ok",
+      "slide_index": 2,
+      "detail": {
+        "fillers": 2,
+        "seconds": 23.0
+      }
+    },
+    {
+      "key": "pitch_variety_st",
+      "value": 2.19,
+      "score": 79.7,
+      "quality": "ok",
+      "slide_index": null,
+      "detail": {
+        "monotone": false,
+        "voiced_share": 0.69
+      }
+    },
+    {
+      "key": "volume_sd_db",
+      "value": 2.1,
+      "score": 100.0,
+      "quality": "ok",
+      "slide_index": null,
+      "detail": {}
+    },
+    {
+      "key": "rubric_coverage_pct",
+      "value": 75.0,
+      "score": 58.3,
+      "quality": "ok",
+      "slide_index": null,
+      "detail": {
+        "criteria": 2,
+        "covered": 1
+      }
+    },
+    {
+      "key": "structure_pct",
+      "value": 75.0,
+      "score": 66.7,
+      "quality": "ok",
+      "slide_index": null,
+      "detail": {
+        "opening": true,
+        "roadmap": false,
+        "signposting": true,
+        "conclusion": true
+      }
+    }
+  ],
+  "moments": [
+    {
+      "t_ms": 0,
+      "kind": "clear_opening",
+      "polarity": "positive",
+      "end_ms": null,
+      "slide_index": null,
+      "detail": {}
+    },
+    {
+      "t_ms": 0,
+      "kind": "pace_slow",
+      "polarity": "needs_work",
+      "end_ms": 32000,
+      "slide_index": 1,
+      "detail": {
+        "wpm": 82.5
+      }
+    },
+    {
+      "t_ms": 0,
+      "kind": "slide_over_budget",
+      "polarity": "needs_work",
+      "end_ms": null,
+      "slide_index": 1,
+      "detail": {
+        "actual_s": 32.0,
+        "budget_s": 25
+      }
+    },
+    {
+      "t_ms": 2500,
+      "kind": "filler_cluster",
+      "polarity": "needs_work",
+      "end_ms": 24280,
+      "slide_index": 1,
+      "detail": {
+        "count": 5,
+        "words": [
+          "Um,",
+          "like,",
+          "you",
+          "So",
+          "Uh,"
+        ]
+      }
+    },
+    {
+      "t_ms": 8720,
+      "kind": "unclear",
+      "polarity": "needs_work",
+      "end_ms": 9360,
+      "slide_index": 1,
+      "detail": {
+        "text": "rarely get"
+      }
+    },
+    {
+      "t_ms": 17520,
+      "kind": "long_pause",
+      "polarity": "needs_work",
+      "end_ms": 24000,
+      "slide_index": 1,
+      "detail": {
+        "seconds": 6.5
+      }
+    },
+    {
+      "t_ms": 32000,
+      "kind": "pace_slow",
+      "polarity": "needs_work",
+      "end_ms": 55000,
+      "slide_index": 2,
+      "detail": {
+        "wpm": 91.3
+      }
+    },
+    {
+      "t_ms": 47000,
+      "kind": "clear_conclusion",
+      "polarity": "positive",
+      "end_ms": null,
+      "slide_index": null,
+      "detail": {}
+    }
+  ],
+  "scores": [
+    {
+      "category": "voice",
+      "value": 57.1,
+      "status": "ok"
+    },
+    {
+      "category": "language",
+      "value": 50.0,
+      "status": "ok"
+    },
+    {
+      "category": "body",
+      "value": null,
+      "status": "excluded"
+    },
+    {
+      "category": "content",
+      "value": 62.5,
+      "status": "ok"
+    },
+    {
+      "category": "timing",
+      "value": 62.5,
+      "status": "ok"
+    },
+    {
+      "category": "overall",
+      "value": 58.0,
+      "status": "ok"
+    }
+  ],
+  "version": "2026.1"
+}
