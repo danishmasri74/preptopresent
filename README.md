@@ -4,6 +4,7 @@ An AI-assisted presentation rehearsal and feedback web app for university studen
 
 - Product spec: [docs/spec.md](docs/spec.md)
 - Architecture: [docs/architecture.md](docs/architecture.md)
+- New to the project? Start with [docs/getting-started.md](docs/getting-started.md) (tools, setup and Git workflow)
 
 ## Getting started
 
